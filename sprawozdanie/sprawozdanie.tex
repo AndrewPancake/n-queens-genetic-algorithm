@@ -1,0 +1,510 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../}}
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[table]{position=bottom}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  commentstyle=\color{gray!70!black}\itshape,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  stringstyle=\color{red!50!black},
+  frame=single,
+  rulecolor=\color{gray!50},
+  backgroundcolor=\color{gray!6},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  literate={ą}{{\k{a}}}1 {ć}{{\'c}}1 {ę}{{\k{e}}}1 {ł}{{\l{}}}1 {ń}{{\'n}}1
+           {ó}{{\'o}}1 {ś}{{\'s}}1 {ź}{{\'z}}1 {ż}{{\.z}}1
+           {Ą}{{\k{A}}}1 {Ć}{{\'C}}1 {Ę}{{\k{E}}}1 {Ł}{{\L{}}}1 {Ń}{{\'N}}1
+           {Ó}{{\'O}}1 {Ś}{{\'S}}1 {Ź}{{\'Z}}1 {Ż}{{\.Z}}1
+}
+
+\title{\normalsize SPRAWOZDANIE Z PROJEKTU\\[6pt]
+\LARGE Rozwiązanie problemu $N$ hetmanów\\za pomocą algorytmu genetycznego}
+\author{Autorzy: Andrzej Placek i Zofia Narloch\\[2pt]}
+\date{Listopad 2026}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+% ======================================================================
+\section{Opis rozwiązywanego problemu}
+
+Problem $N$ hetmanów polega na takim rozmieszczeniu $N$ hetmanów na szachownicy o wymiarach $N \times N$, aby żadne dwa z nich się nie atakowały. Hetman atakuje wszystkie pola w tym samym wierszu, w tej samej kolumnie oraz na obu przekątnych. Rozwiązanie istnieje dla każdego $N \geq 4$, jednak liczba możliwych ustawień rośnie wykładniczo, dlatego dla dużych $N$ problem stanowi dobry test dla metod przeszukiwania heurystycznego, w tym algorytmów genetycznych.
+
+\subsection{Sformułowanie zadania optymalizacji}
+
+Rozwiązanie zapisujemy jako wektor $x = (x_0, x_1, \ldots, x_{N-1})$, w którym $x_i$ oznacza numer wiersza hetmana stojącego w kolumnie $i$. Zadanie sformułowano jako problem minimalizacji liczby konfliktów:
+\[
+  \min F(x) = \sum_{0 \leq i < j < N} \big[\, |x_i - x_j| = |i - j| \,\big],
+\]
+gdzie $[\cdot]$ przyjmuje wartość 1, gdy warunek jest spełniony, i 0 w przeciwnym razie. Funkcja celu zlicza więc pary hetmanów atakujących się po przekątnej. Rozwiązanie optymalne spełnia $F(x) = 0$.
+
+Ograniczenia problemu:
+\begin{itemize}
+  \item kolumny: w każdej kolumnie stoi dokładnie jeden hetman (wynika z indeksowania wektora $x$),
+  \item wiersze: $x_i \neq x_j$ dla $i \neq j$ --- wektor $x$ jest permutacją zbioru $\{0, \ldots, N-1\}$,
+  \item przekątne: $|x_i - x_j| \neq |i - j|$ --- to ograniczenie nie jest wymuszane przez kodowanie, lecz karane w funkcji celu.
+\end{itemize}
+
+Przestrzeń poszukiwań ma rozmiar $N!$ (dla $N = 100$ to około $9{,}3 \cdot 10^{157}$ permutacji), co wyklucza przegląd zupełny.
+
+\subsection{Dane testowe i przyjęte parametry}
+
+Danymi testowymi są rozmiary szachownicy. Eksperymenty podzielono na trzy etapy (zgodnie z plikiem \texttt{main.py}):
+\begin{itemize}
+  \item Etap 0 -- porównanie z literaturą: $N \in \{10, 12, 14, 16, 18, 20, 25\}$, populacja $\in \{50, 200\}$, prawdopodobieństwo mutacji 0,5 (opis w punkcie~\ref{sec:literatura}).
+  \item Etap 1 -- skala problemu: $N \in \{100, 250, 500\}$, populacja 200, prawdopodobieństwo mutacji 0,5.
+  \item Etap 2 -- wpływ parametrów: $N = 100$, populacja $\in \{50, 200\}$, prawdopodobieństwo mutacji $\in \{0{,}1;\ 0{,}5\}$.
+\end{itemize}
+W każdej konfiguracji wykonano 30 niezależnych uruchomień algorytmu (maks. 1000 pokoleń, prawdopodobieństwo krzyżowania 0,8).
+
+% ======================================================================
+\section{Opis zastosowanego algorytmu}
+
+\subsection{Kodowanie rozwiązań (chromosom)}
+
+Zastosowano kodowanie permutacyjne: chromosom jest permutacją liczb $0, 1, \ldots, N-1$. Indeks genu to numer kolumny, a wartość genu to numer wiersza. Takie kodowanie automatycznie spełnia ograniczenia dotyczące wierszy i kolumn, więc algorytm przeszukuje tylko $N!$ rozwiązań zamiast $N^N$. Populację początkową tworzą losowe permutacje (\texttt{random.shuffle}).
+
+Przykład dla $N = 8$: chromosom $[3, 6, 2, 7, 1, 4, 0, 5]$ oznacza, że w kolumnie 0 hetman stoi w wierszu 3, w kolumnie 1 w wierszu 6 itd.
+
+\subsection{Funkcja przystosowania}
+
+Funkcją przystosowania jest bezpośrednio funkcja celu $F(x)$, czyli liczba par hetmanów atakujących się po przekątnych. Mniejsza wartość oznacza lepszego osobnika, a wartość 0 oznacza poprawne rozwiązanie.
+
+W implementacji nie porównuje się wszystkich par hetmanów (co miałoby złożoność $O(N^2)$), tylko wykorzystuje fakt, że dwa hetmany stoją na tej samej przekątnej wtedy i tylko wtedy, gdy mają tę samą wartość $x_i - i$ (przekątne jednego kierunku) albo $x_i + i$ (przekątne drugiego kierunku). Dla każdego hetmana zwiększa się licznik jego dwóch przekątnych, a następnie dla każdej przekątnej zawierającej $k$ hetmanów dolicza się $k(k-1)/2$ atakujących się par:
+\[
+  F(x) = \sum_{d} \binom{k_d}{2} + \sum_{s} \binom{m_s}{2},
+\]
+gdzie $k_d$ to liczba hetmanów z $x_i - i = d$, a $m_s$ to liczba hetmanów z $x_i + i = s$. Wynik jest identyczny jak przy porównaniu wszystkich par, a złożoność wynosi $O(N)$.
+
+\subsection{Metoda selekcji}
+
+Zastosowano selekcję turniejową o rozmiarze turnieju $k = 3$: z populacji losowane są bez zwracania trzy osobniki, a rodzicem zostaje ten z najmniejszą liczbą konfliktów. Każdy z dwóch rodziców jest wybierany w osobnym turnieju. Dodatkowo stosowana jest strategia elitarna: najlepszy osobnik bieżącego pokolenia przechodzi bez zmian do następnego (elita o rozmiarze 1).
+
+\subsection{Operatory genetyczne}
+
+\paragraph{Krzyżowanie -- Order Crossover (OX).} Losowane są dwa punkty cięcia. Fragment pierwszego rodzica pomiędzy nimi jest kopiowany do potomka, a pozostałe pozycje wypełniane są genami drugiego rodzica w kolejności ich występowania (począwszy od drugiego punktu cięcia, cyklicznie), z pominięciem genów już obecnych. Operator OX zawsze tworzy poprawną permutację. Krzyżowanie zachodzi z prawdopodobieństwem $p_c = 0{,}8$; w przeciwnym razie potomkami są kopie rodziców.
+
+\paragraph{Mutacja -- inwersja (odwrócenie wycinka).} Mutacja zmienia chromosom w trzech krokach:
+\begin{enumerate}
+  \item \textbf{losowanie} -- losowane jest, czy mutacja zajdzie (z prawdopodobieństwem $p_m$), a następnie dwa różne punkty cięcia $a < b$;
+  \item \textbf{odcięcie} -- z chromosomu wycinany jest fragment od pozycji $a$ do $b$ (włącznie);
+  \item \textbf{odwrócenie} -- wycięty fragment wraca na to samo miejsce w odwróconej kolejności.
+\end{enumerate}
+Przykład dla $N = 8$ i punktów cięcia $a = 2$, $b = 5$: chromosom $[3, 6, \underline{2, 7, 1, 4}, 0, 5]$ przechodzi w $[3, 6, \underline{4, 1, 7, 2}, 0, 5]$. Wycinek ma co najmniej dwa geny, więc mutacja zawsze zmienia chromosom, a ponieważ geny jedynie zmieniają kolejność, wynik pozostaje poprawną permutacją. Długość wycinka jest losowa: od dwóch genów (co odpowiada zamianie dwóch sąsiednich genów) do całego chromosomu. Prawdopodobieństwo $p_m$ dotyczy całego osobnika (co najwyżej jedna inwersja na osobnika w pokoleniu), a nie pojedynczego genu.
+
+\subsection{Sposób uwzględnienia ograniczeń}
+
+Ograniczenia dotyczące wierszy i kolumn są spełnione dzięki reprezentacji permutacyjnej oraz operatorom (OX, inwersja), które z permutacji zawsze tworzą permutację. Nie są więc potrzebne naprawy ani kary. Ograniczenie dotyczące przekątnych jest uwzględniane metodą funkcji kary: każda para atakujących się hetmanów zwiększa wartość funkcji przystosowania o 1.
+
+\subsection{Warunek zakończenia}
+
+Algorytm kończy działanie, gdy w populacji pojawi się osobnik o $F(x) = 0$ (znaleziono rozwiązanie optymalne) albo po osiągnięciu maksymalnej liczby 1000 pokoleń.
+
+\subsection{Przyjęte wartości parametrów}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+Parametr & Wartość \\
+\midrule
+Rozmiar problemu $N$ & 10--25 (etap 0); 100, 250, 500 (etap 1); 100 (etap 2) \\
+Liczebność populacji & 50 i 200 (etap 0); 200 (etap 1); 50 i 200 (etap 2) \\
+Prawdopodobieństwo krzyżowania $p_c$ & 0,8 \\
+Prawdopodobieństwo mutacji $p_m$ & 0,5 (etapy 0 i 1); 0,1 i 0,5 (etap 2) \\
+Maksymalna liczba pokoleń & 1000 \\
+Rozmiar turnieju $k$ & 3 \\
+Elitaryzm & 1 najlepszy osobnik \\
+Liczba uruchomień na konfigurację & 30 \\
+\bottomrule
+\end{tabular}
+\caption{Parametry algorytmu genetycznego}
+\end{table}
+
+% ======================================================================
+\section{Opis implementacji}
+
+\subsection{Narzędzia}
+
+\begin{itemize}
+  \item Język: Python 3.12
+  \item Biblioteki: \texttt{random} (biblioteka standardowa) -- losowanie; NumPy -- statystyki wyników; Matplotlib -- wykresy przebiegów
+  \item Środowisko: wirtualne środowisko \texttt{.venv}, kontrola wersji Git
+\end{itemize}
+
+Struktura projektu:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+Plik & Zawartość \\
+\midrule
+\texttt{src/population.py} & tworzenie osobników i populacji, funkcja przystosowania \\
+\texttt{src/operators.py} & krzyżowanie OX i mutacja przez inwersję \\
+\texttt{src/algorithm.py} & selekcja turniejowa i główna pętla algorytmu \\
+\texttt{src/stats.py} & wielokrotne uruchomienia, statystyki, wykresy \\
+\texttt{src/main.py} & definicja eksperymentów (etapy 0, 1 i 2) \\
+\bottomrule
+\end{tabular}
+\caption{Moduły programu}
+\end{table}
+
+\subsection{Najważniejsze fragmenty kodu}
+
+Reprezentacja i funkcja przystosowania (\texttt{population.py}):
+\begin{lstlisting}
+def create_individual(n: int) -> list:
+    # Chromosom = losowa permutacja 0..N-1 (indeks = kolumna, wartość = wiersz)
+    individual = list(range(n))
+    random.shuffle(individual)
+    return individual
+
+def calculate_fitness(chromosome: list) -> int:
+    # Liczba par hetmanów atakujących się po przekątnej (optimum = 0), O(N).
+    # Ta sama przekątna <=> ta sama wartość (wiersz - kolumna) lub (wiersz + kolumna).
+    diag_main = {}
+    diag_anti = {}
+    for col, row in enumerate(chromosome):
+        d1 = row - col
+        d2 = row + col
+        diag_main[d1] = diag_main.get(d1, 0) + 1
+        diag_anti[d2] = diag_anti.get(d2, 0) + 1
+    conflicts = 0
+    # k hetmanów na jednej przekątnej = k*(k-1)/2 atakujących się par
+    for k in diag_main.values():
+        conflicts += k * (k - 1) // 2
+    for k in diag_anti.values():
+        conflicts += k * (k - 1) // 2
+    return conflicts
+\end{lstlisting}
+
+Operatory genetyczne (\texttt{operators.py}):
+\begin{lstlisting}
+def order_crossover(parent1, parent2):
+    size = len(parent1)
+    start, end = sorted(random.sample(range(size), 2))   # dwa punkty cięcia
+    child1, child2 = [-1] * size, [-1] * size
+    # kopiowanie fragmentu [start:end) od "własnego" rodzica
+    child1[start:end] = parent1[start:end]
+    child2[start:end] = parent2[start:end]
+
+    def fill_child(child, parent):
+        # uzupełnianie brakujących genów w kolejności z drugiego rodzica,
+        # cyklicznie od pozycji end, z pominięciem genów już obecnych;
+        # zbiór used pozwala sprawdzić obecność genu w czasie O(1)
+        used = set(child[start:end])
+        missing = size - len(used)
+        p_idx = c_idx = end
+        while missing:
+            gene = parent[p_idx % size]
+            if gene not in used:
+                child[c_idx % size] = gene
+                used.add(gene)
+                c_idx += 1
+                missing -= 1
+            p_idx += 1
+
+    fill_child(child1, parent2)
+    fill_child(child2, parent1)
+    return child1, child2
+
+def inversion_mutation(individual, mutation_rate):
+    # z prawdopodobieństwem p_m: losowanie dwóch punktów cięcia,
+    # odcięcie wycinka [start, end] i wstawienie go w odwróconej kolejności
+    if random.random() < mutation_rate:
+        start, end = sorted(random.sample(range(len(individual)), 2))
+        individual[start:end + 1] = individual[start:end + 1][::-1]
+    return individual
+\end{lstlisting}
+
+Selekcja i pętla główna (\texttt{algorithm.py}):
+\begin{lstlisting}
+def tournament_selection(population, fitnesses, k=3):
+    # turniej: k losowych osobników, wygrywa ten z najmniejszą liczbą konfliktów
+    selected = random.sample(range(len(population)), k)
+    return population[min(selected, key=lambda idx: fitnesses[idx])]
+
+for generation in range(max_generations):
+    fitnesses = [calculate_fitness(ind) for ind in population]
+    history_best.append(min(fitnesses))                    # dane do wykresów
+    history_avg.append(sum(fitnesses) / len(fitnesses))
+    best_individual = population[fitnesses.index(min(fitnesses))]
+    if min(fitnesses) == 0:                                # warunek stopu
+        return best_individual, generation, history_best, history_avg
+
+    new_population = [best_individual]                     # elitaryzm
+    while len(new_population) < pop_size:
+        parent1 = tournament_selection(population, fitnesses)
+        parent2 = tournament_selection(population, fitnesses)
+        if random.random() < cx_rate:                      # krzyżowanie z p_c
+            child1, child2 = order_crossover(parent1, parent2)
+        else:
+            child1, child2 = parent1[:], parent2[:]
+        child1 = inversion_mutation(child1, mut_rate)      # mutacja z p_m
+        child2 = inversion_mutation(child2, mut_rate)
+        new_population.extend([child1, child2])
+    population = new_population[:pop_size]
+\end{lstlisting}
+
+\subsection{Złożoność obliczeniowa i czas działania}
+
+W pierwotnej wersji programu funkcja przystosowania porównywała wszystkie pary hetmanów (złożoność $O(N^2)$), a krzyżowanie OX sprawdzało obecność genu w potomku przez przeszukiwanie listy (operacje \texttt{-1 in child} i \texttt{not in child}), co również dawało $O(N^2)$. Przy populacji 200, 1000 pokoleniach i 30 uruchomieniach oznaczało to bardzo długi czas obliczeń dla dużych $N$. Czasy zmierzone dla pierwotnej implementacji:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cccc}
+\toprule
+$N$ & Czas 1 pokolenia & Czas 1 uruchomienia (1000 pok.) & Czas 30 uruchomień \\
+\midrule
+100 & $\approx$ 0,27 s & $\approx$ 4,4 min & $\approx$ 2,2 h \\
+250 & $\approx$ 1,7 s & $\approx$ 29 min & $\approx$ 14 h \\
+500 & $\approx$ 6,1 s & $\approx$ 1 h 42 min & $\approx$ 51 h \\
+\bottomrule
+\end{tabular}
+\caption{Szacowany czas obliczeń pierwotnej implementacji (pomiar na komputerze autorów)}
+\end{table}
+
+Aby wykonać pełny zestaw eksperymentów w rozsądnym czasie, obie funkcje przepisano do postaci przedstawionej w punkcie~3.2: funkcja przystosowania zlicza hetmanów na przekątnych w czasie $O(N)$, a krzyżowanie OX korzysta ze zbioru (\texttt{set}), co daje złożoność $O(N)$. Sprawdzono, że nowe wersje dają identyczne wartości funkcji przystosowania (1500 losowych osobników) i identycznych potomków dla tych samych ziaren losowania (1200 krzyżowań), więc działanie algorytmu się nie zmieniło. Wszystkie wyniki z rozdziału~\ref{sec:wyniki} uzyskano nową wersją. Uruchomienia wykonywano sekwencyjnie, na jednym rdzeniu procesora. Etapy 1 i 2 trwały łącznie około 1~h 10~min, a etap 0 około 7~minut.
+
+% ======================================================================
+\section{Wyniki symulacji}\label{sec:wyniki}
+
+Dla każdej konfiguracji zapisano liczbę konfliktów najlepszego osobnika na końcu każdego z 30 uruchomień. W tabelach podano wartość minimalną, maksymalną, średnią, odchylenie standardowe oraz liczbę uruchomień zakończonych rozwiązaniem optymalnym ($F = 0$). Jako punkt odniesienia podano średnią liczbę konfliktów losowej permutacji (z 1000 losowań). Wykresy przedstawiają przebieg najlepszego uruchomienia: najlepszą i średnią wartość funkcji przystosowania w populacji w kolejnych pokoleniach.
+
+\subsection{Etap 1 -- wpływ rozmiaru problemu}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{cccccccc}
+\toprule
+$N$ & Min & Max & Średnia & Odch. std. & Sukcesy ($F=0$) & Losowa perm. & Czas 1 uruch.* \\
+\midrule
+100 & 20 & 27 & 23,83 & 1,77 & 0/30 & 66,36 & 16,1 s \\
+250 & 78 & 93 & 86,33 & 4,25 & 0/30 & 166,93 & 28,4 s \\
+500 & 195 & 225 & 213,27 & 8,26 & 0/30 & 333,72 & 62,9 s \\
+\bottomrule
+\end{tabular}
+\caption{Wyniki etapu 1 (populacja 200, $p_m = 0{,}5$, $p_c = 0{,}8$, 1000 pokoleń, 30 uruchomień). *wersja zoptymalizowana}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{wykres_skala_N100.png}
+\caption{Przebieg najlepszego uruchomienia dla $N = 100$ (populacja 200, $p_m = 0{,}5$)}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{wykres_skala_N250.png}
+\caption{Przebieg najlepszego uruchomienia dla $N = 250$ (populacja 200, $p_m = 0{,}5$)}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{wykres_skala_N500.png}
+\caption{Przebieg najlepszego uruchomienia dla $N = 500$ (populacja 200, $p_m = 0{,}5$)}
+\end{figure}
+
+Dla żadnego rozmiaru problemu algorytm z parametrami z etapu 1 nie znalazł rozwiązania optymalnego w 1000 pokoleniach. W porównaniu z losowym ustawieniem liczba konfliktów spadła jednak wyraźnie: dla $N = 100$ średnio z 66,36 do 23,83 (o ok. 64\%), dla $N = 250$ z 166,93 do 86,33 (o ok. 48\%), dla $N = 500$ z 333,72 do 213,27 (o ok. 36\%). Wraz ze wzrostem $N$ jakość rozwiązań szybko się pogarsza, a krzywe dla $N = 250$ i 500 nadal opadają po 1000 pokoleniach, co oznacza, że limit pokoleń jest dla nich zbyt mały. Średnia przystosowania populacji pozostaje wyraźnie powyżej wartości najlepszego osobnika, co wskazuje na silne zaburzanie populacji przez wysokie prawdopodobieństwo mutacji.
+
+\subsection{Etap 2 -- wpływ parametrów (\texorpdfstring{$N = 100$}{N = 100})}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{cccccccc}
+\toprule
+Populacja & $p_m$ & Min & Max & Średnia & Odch. std. & Sukcesy ($F=0$) & Czas 1 uruch.* \\
+\midrule
+50 & 0,1 & 12 & 21 & 15,33 & 2,13 & 0/30 & 3,3 s \\
+50 & 0,5 & 10 & 17 & 13,97 & 1,82 & 0/30 & 3,4 s \\
+200 & 0,1 & 9 & 17 & 12,63 & 1,99 & 0/30 & 13,6 s \\
+200 & 0,5 & 17 & 28 & 22,83 & 2,52 & 0/30 & 14,9 s \\
+\bottomrule
+\end{tabular}
+\caption{Wyniki etapu 2 ($N = 100$, $p_c = 0{,}8$, 1000 pokoleń, 30 uruchomień). *wersja zoptymalizowana}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{wykres_param_Pop50_Mut0.1.png}
+\caption{Przebieg najlepszego uruchomienia: $N = 100$, populacja 50, $p_m = 0{,}1$}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{wykres_param_Pop50_Mut0.5.png}
+\caption{Przebieg najlepszego uruchomienia: $N = 100$, populacja 50, $p_m = 0{,}5$}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{wykres_param_Pop200_Mut0.1.png}
+\caption{Przebieg najlepszego uruchomienia: $N = 100$, populacja 200, $p_m = 0{,}1$}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{wykres_param_Pop200_Mut0.5.png}
+\caption{Przebieg najlepszego uruchomienia: $N = 100$, populacja 200, $p_m = 0{,}5$}
+\end{figure}
+
+W żadnej konfiguracji nie znaleziono rozwiązania optymalnego dla $N = 100$ w 1000 pokoleniach. Najlepsze średnie wyniki uzyskano dla populacji 200 i $p_m = 0{,}1$ (średnio 12,63 konfliktu, najlepiej 9). Niewiele gorsza okazała się konfiguracja z populacją 50 i $p_m = 0{,}5$ (średnio 13,97), a następnie populacja 50 i $p_m = 0{,}1$ (średnio 15,33). Najgorzej wypadła konfiguracja z populacją 200 i $p_m = 0{,}5$ (średnio 22,83), która odpowiada ustawieniom z etapu 1. Na wykresie dla populacji 200 i $p_m = 0{,}1$ średnia przystosowania populacji szybko zbliża się do wartości najlepszego osobnika, co oznacza zbieżność populacji; od ok. 400. pokolenia najlepszy wynik praktycznie się nie poprawia (stagnacja na poziomie 9--10 konfliktów).
+
+\subsection{Porównanie z rozwiązaniem optymalnym}
+
+Rozwiązanie optymalne istnieje dla każdego $N \geq 4$, a optymalna wartość funkcji celu wynosi $F(x) = 0$. Dla $N = 100$, 250 i 500 algorytm w 1000 pokoleniach zatrzymuje się na rozwiązaniach przybliżonych: w etapie 1 najlepsze uzyskane rozwiązania mają odpowiednio 20, 78 i 195 konfliktów (średnio 23,83, 86,33 i 213,27), a dla $N = 100$ najlepsza konfiguracja z etapu 2 (populacja 200, $p_m = 0{,}1$) daje najlepiej 9 konfliktów (średnio 12,63). Względnie do losowej permutacji oznacza to usunięcie od 36\% ($N = 500$) do 64\% ($N = 100$) konfliktów, ale wciąż wyraźną odległość od optimum. Rozwiązania optymalne algorytm znajduje dla mniejszych $N$ (10--25), co pokazano w kolejnym punkcie.
+
+\subsection{Porównanie z wynikami z literatury}\label{sec:literatura}
+
+Jako zewnętrzny punkt odniesienia wybrano artykuł Sarkar i Nag \cite{sarkar}, w którym algorytm genetyczny dla problemu $N$ hetmanów przetestowano dla $N = 10, \ldots, 25$. Algorytm z artykułu jest zbliżony do naszego: używa kodowania permutacyjnego i krzyżowania Order 1 (OX). Różni się mutacją (zamiana dwóch losowych genów z prawdopodobieństwem 0,8 oraz podwójna zamiana z prawdopodobieństwem 0,4, zamiast inwersji losowego wycinka), selekcją (rankingowa zamiast turniejowej), funkcją przystosowania ($k$ hetmanów na jednej przekątnej daje $k-1$ punktów zamiast $k(k-1)/2$ par; w obu przypadkach optimum wynosi 0) oraz dodatkowym repozytorium słabych osobników, a potomkowie zastępują najgorsze osobniki populacji zamiast wymiany całego pokolenia. Autorzy podają dla każdego $N$ trzy udane uruchomienia wraz z liczbą iteracji potrzebną do znalezienia rozwiązania. Dla porównania nasz algorytm uruchomiono 30 razy dla tych samych $N$, z populacją 50 i 200 (etap 0 w pliku \texttt{main.py}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{cccccc}
+\toprule
+ & Sarkar i Nag \cite{sarkar} & \multicolumn{2}{c}{Nasz AG, populacja 50} & \multicolumn{2}{c}{Nasz AG, populacja 200} \\
+\cmidrule(lr){2-2} \cmidrule(lr){3-4} \cmidrule(lr){5-6}
+$N$ & iteracje (3 udane uruch.) & sukcesy & mediana (max) & sukcesy & mediana (max) \\
+\midrule
+10 & 125; 251; 2383 & 30/30 & 22 (65) & 30/30 & 7 (36) \\
+12 & 52; 82; 2865 & 30/30 & 62 (335) & 30/30 & 38 (104) \\
+14 & 31; 49; 1077 & 28/30 & 115 (968) & 30/30 & 56 (433) \\
+16 & 98; 255; 330 & 26/30 & 137 (911) & 26/30 & 210 (865) \\
+18 & 271; 1828; 5730 & 22/30 & 130 (703) & 17/30 & 248 (853) \\
+20 & 170; 279; 453 & 10/30 & 215 (778) & 4/30 & 592 (919) \\
+25 & 281; 382; 1431 & 11/30 & 441 (963) & 5/30 & 476 (794) \\
+\bottomrule
+\end{tabular}
+\caption{Porównanie z wynikami Sarkar i Nag \cite{sarkar}. Dla artykułu podano liczbę iteracji w trzech udanych uruchomieniach (rosnąco), dla naszego algorytmu -- liczbę sukcesów na 30 uruchomień oraz medianę i maksimum liczby pokoleń w uruchomieniach zakończonych sukcesem ($p_m = 0{,}5$, $p_c = 0{,}8$, maks. 1000 pokoleń).}
+\end{table}
+
+Oba algorytmy znajdują rozwiązania optymalne dla wszystkich $N$ z zakresu 10--25, a liczba pokoleń (iteracji) rośnie z $N$ i ma duży rozrzut (w artykule np. dla $N = 18$ od 271 do 5730 iteracji). Nasz algorytm z populacją 50 dla $N \leq 16$ znajduje rozwiązanie w większości uruchomień (26--30 na 30), z medianą od 22 ($N = 10$) do 137 ($N = 16$) pokoleń. Dla $N \geq 18$ skuteczność w limicie 1000 pokoleń wyraźnie spada: 22/30 dla $N = 18$ oraz 10/30 i 11/30 dla $N = 20$ i 25. Liczb nie można jednak porównać wprost:
+\begin{enumerate}
+  \item iteracja w artykule nie odpowiada naszemu pokoleniu -- w artykule w każdej iteracji powstaje kilku potomków zastępujących najgorsze osobniki, a u nas co pokolenie wymieniana jest cała populacja;
+  \item autorzy podają tylko trzy udane uruchomienia i nie podają liczby nieudanych;
+  \item w naszym badaniu obowiązuje limit 1000 pokoleń, więc uruchomienia wymagające więcej pokoleń liczone są jako nieudane, podczas gdy w artykule występują uruchomienia przekraczające 1000 iteracji.
+\end{enumerate}
+Porównanie ma więc charakter jakościowy: w udanych uruchomieniach liczba pokoleń jest tego samego rzędu (dziesiątki do setek) co liczba iteracji w artykule. Ponieważ autorzy nie podają liczby nieudanych uruchomień, nie da się stwierdzić, czy spadek skuteczności dla $N \geq 18$ występuje także w ich algorytmie; w ich wynikach pojawiają się jednak uruchomienia wymagające kilku tysięcy iteracji, które w naszym badaniu zostałyby przerwane limitem 1000 pokoleń. Warto zauważyć wpływ liczebności populacji: dla $N \geq 16$ populacja 200 przy $p_m = 0{,}5$ potrzebuje więcej pokoleń niż populacja 50, a dla $N \geq 18$ rzadziej znajduje rozwiązanie (dla $N = 25$: 5/30 wobec 11/30 sukcesów), mimo czterokrotnie większego kosztu jednego pokolenia. Jest to zgodne z wynikami etapu 2, gdzie ta sama kombinacja parametrów (populacja 200, $p_m = 0{,}5$) dała najgorsze wyniki dla $N = 100$.
+
+Dla dużych $N$ (100--500) nie znaleziono opublikowanych wyników, z którymi można by porównać etapy 1 i 2, dlatego są one wynikami własnymi.
+
+\subsection{Porównanie mutacji inwersyjnej z mutacją zamiany}\label{sec:mutacje}
+
+W pierwszej wersji algorytmu stosowano mutację zamiany (\emph{swap}): z prawdopodobieństwem $p_m$ losowano dwie pozycje chromosomu i zamieniano miejscami ich geny, czyli przestawiano dwa hetmany. Wszystkie etapy eksperymentu wykonano wtedy z tymi samymi parametrami, tą samą liczbą uruchomień (30) i tym samym kodem, z wyjątkiem operatora mutacji. Tabele~\ref{tab:mut-duze} i~\ref{tab:mut-male} zestawiają wyniki obu wersji.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Zamiana (swap)} & \multicolumn{2}{c}{Inwersja} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+Konfiguracja & średnia (min--max) & sukcesy & średnia (min--max) & sukcesy \\
+\midrule
+\multicolumn{5}{l}{\emph{Etap 1: populacja 200, $p_m = 0{,}5$}} \\
+$N = 100$ & 8,27 (4--12) & 0/30 & 23,83 (20--27) & 0/30 \\
+$N = 250$ & 39,50 (32--47) & 0/30 & 86,33 (78--93) & 0/30 \\
+$N = 500$ & 118,80 (101--137) & 0/30 & 213,27 (195--225) & 0/30 \\
+\midrule
+\multicolumn{5}{l}{\emph{Etap 2: $N = 100$}} \\
+pop.~50, $p_m = 0{,}1$ & 2,13 (0--4) & 2/30 & 15,33 (12--21) & 0/30 \\
+pop.~50, $p_m = 0{,}5$ & 0,77 (0--3) & 13/30 & 13,97 (10--17) & 0/30 \\
+pop.~200, $p_m = 0{,}1$ & 0,70 (0--3) & 14/30 & 12,63 (9--17) & 0/30 \\
+pop.~200, $p_m = 0{,}5$ & 8,80 (7--12) & 0/30 & 22,83 (17--28) & 0/30 \\
+\bottomrule
+\end{tabular}
+\caption{Liczba konfliktów najlepszego osobnika po 1000 pokoleniach dla obu operatorów mutacji (30 uruchomień, $p_c = 0{,}8$).}
+\label{tab:mut-duze}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{ccccc}
+\toprule
+ & \multicolumn{2}{c}{Populacja 50} & \multicolumn{2}{c}{Populacja 200} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+$N$ & swap & inwersja & swap & inwersja \\
+\midrule
+10 & 30/30 -- 15 (82) & 30/30 -- 22 (65) & 30/30 -- 6 (28) & 30/30 -- 7 (36) \\
+12 & 30/30 -- 42 (461) & 30/30 -- 62 (335) & 30/30 -- 26 (223) & 30/30 -- 38 (104) \\
+14 & 29/30 -- 59 (788) & 28/30 -- 115 (968) & 30/30 -- 78 (658) & 30/30 -- 56 (433) \\
+16 & 29/30 -- 77 (514) & 26/30 -- 137 (911) & 29/30 -- 286 (968) & 26/30 -- 210 (865) \\
+18 & 26/30 -- 96 (873) & 22/30 -- 130 (703) & 22/30 -- 264 (882) & 17/30 -- 248 (853) \\
+20 & 30/30 -- 138 (947) & 10/30 -- 215 (778) & 13/30 -- 552 (963) & 4/30 -- 592 (919) \\
+25 & 25/30 -- 116 (895) & 11/30 -- 441 (963) & 8/30 -- 480 (905) & 5/30 -- 476 (794) \\
+\bottomrule
+\end{tabular}
+\caption{Etap 0 ($N = 10$--25, $p_m = 0{,}5$) dla obu operatorów mutacji: liczba sukcesów na 30 uruchomień -- mediana (maksimum) liczby pokoleń w uruchomieniach zakończonych sukcesem.}
+\label{tab:mut-male}
+\end{table}
+
+Pod względem średniej liczby konfliktów i liczby sukcesów mutacja zamiany jest lepsza lub równa inwersji we wszystkich badanych konfiguracjach (jedynie dla małych $N$ przy populacji 200 mediana liczby pokoleń bywa niższa z inwersją, np. 56 wobec 78 dla $N = 14$). Dla $N = 100$ najlepsza konfiguracja ze swapem (populacja 200, $p_m = 0{,}1$) znajduje rozwiązanie optymalne w 14 z 30 uruchomień, a z inwersją nie znajduje go ani razu (średnio 12,63 konfliktu). Dla $N = 100$--500 średnia liczba konfliktów z inwersją jest od 1,8 ($N = 500$) do 2,9 ($N = 100$) razy większa. Dla małych $N$ różnica jest niewielka do $N = 16$, natomiast dla $N = 20$ i 25 inwersja wyraźnie obniża skuteczność (przy populacji 50: 10/30 i 11/30 wobec 30/30 i 25/30). Obie wersje zachowują te same zależności od parametrów: najgorsza jest kombinacja populacji 200 z $p_m = 0{,}5$, a populacja 50 przy $p_m = 0{,}5$ radzi sobie lepiej niż populacja 200.
+
+Prawdopodobną przyczyną jest siła zmiany wprowadzanej przez operator. Zamiana przestawia tylko dwa hetmany, więc zmienia niewiele par na przekątnych i pozwala drobnymi krokami poprawiać dobre rozwiązanie. Inwersja przy losowych punktach cięcia odwraca wycinek o średniej długości około $N/3$ (dla $N = 100$ około 33 hetmanów). Konflikty między hetmanami wewnątrz wycinka zostają zachowane (odwrócenie kolejności kolumn zamienia przekątne na antyprzekątne), ale zmieniają się położenia względem wszystkich hetmanów spoza wycinka. Taka mutacja w późnej fazie działania algorytmu najczęściej psuje prawie dobre rozwiązanie, co tłumaczy stagnację widoczną w etapie 2. Hipotezy tej nie weryfikowano osobnym eksperymentem; sprawdzeniem byłoby ograniczenie maksymalnej długości odwracanego wycinka.
+
+% ======================================================================
+\section{Wnioski}
+
+\begin{itemize}
+  \item \textbf{Skuteczność:} algorytm genetyczny z kodowaniem permutacyjnym poprawnie minimalizuje liczbę konfliktów. Dla $N \leq 16$ znajduje rozwiązania optymalne w większości uruchomień, natomiast dla $N = 100$, 250 i 500 w 1000 pokoleniach nie osiąga optimum (dla $N = 100$ najlepsza konfiguracja daje średnio 12,63 konfliktu).
+  \item \textbf{Porównanie z literaturą:} dla $N = 10$--25 algorytm, podobnie jak algorytm Sarkar i Nag \cite{sarkar}, znajduje rozwiązania optymalne, choć od $N = 18$ skuteczność w limicie 1000 pokoleń wyraźnie spada (przy populacji 50: 22/30 dla $N = 18$, 10/30 i 11/30 dla $N = 20$ i 25); ze względu na różnice w budowie algorytmów porównanie ma charakter jakościowy.
+  \item \textbf{Rodzaj mutacji:} mutacja inwersyjna dała wyraźnie gorsze wyniki niż wcześniej stosowana mutacja zamiany (dla $N = 100$ najlepiej średnio 12,63 konfliktu i brak sukcesów wobec 0,70 konfliktu i 14/30 sukcesów ze swapem, rozdz.~\ref{sec:mutacje}). Odwracanie długich losowych wycinków jest zbyt dużą zmianą dla rozwiązań bliskich optimum.
+  \item \textbf{Kodowanie:} reprezentacja permutacyjna wraz z operatorami OX i inwersji eliminuje konflikty w wierszach i kolumnach, dzięki czemu algorytm przeszukuje znacznie mniejszą przestrzeń ($N!$ zamiast $N^N$) i nie wymaga naprawy rozwiązań.
+  \item \textbf{Skala problemu:} liczba pozostałych konfliktów rośnie szybciej niż liniowo wraz z $N$, a dla dużych $N$ algorytm potrzebuje znacznie więcej pokoleń. Limit 1000 pokoleń jest dla $N \geq 250$ wyraźnie za mały.
+  \item \textbf{Prawdopodobieństwo mutacji:} przy populacji 200 zmniejszenie $p_m$ z 0,5 do 0,1 obniżyło średnią liczbę konfliktów z 22,83 do 12,63. Zbyt duża mutacja przy dużej populacji i słabej presji selekcyjnej (turniej $k = 3$) utrzymuje populację daleko od najlepszego osobnika i utrudnia zbieżność.
+  \item \textbf{Liczebność populacji:} wpływ populacji zależy od $p_m$. Przy $p_m = 0{,}1$ większa populacja (200) dała lepsze wyniki niż mała (50), natomiast przy $p_m = 0{,}5$ lepiej wypadła populacja 50. Mała populacja jest też około 4 razy szybsza w obliczeniach.
+  \item \textbf{Zakres badania parametrów:} badano wpływ liczebności populacji i prawdopodobieństwa mutacji. Prawdopodobieństwo krzyżowania ($p_c = 0{,}8$), rozmiar turnieju ($k = 3$) i limit pokoleń (1000) były stałe, więc ich wpływu na wyniki nie oceniano.
+  \item \textbf{Wydajność implementacji:} funkcja przystosowania $O(N^2)$ i krzyżowanie OX oparte na przeszukiwaniu listy sprawiają, że pełne eksperymenty dla $N = 500$ trwałyby kilkadziesiąt godzin. Liczenie konfliktów po przekątnych w czasie $O(N)$ oraz użycie zbiorów skraca obliczenia o rzędy wielkości bez zmiany działania algorytmu.
+\end{itemize}
+
+\newpage
+
+Możliwe usprawnienia:
+\begin{itemize}
+  \item większa liczba pokoleń dla $N \geq 250$ lub kryterium stagnacji (koniec po $X$ pokoleniach bez poprawy),
+  \item większy rozmiar turnieju lub większa elita w celu zwiększenia presji selekcyjnej,
+  \item adaptacyjne prawdopodobieństwo mutacji albo mutacja ukierunkowana na hetmany będące w konflikcie,
+  \item hybryda z lokalnym przeszukiwaniem (algorytm memetyczny), np. kilka zamian zmniejszających liczbę konfliktów dla każdego potomka,
+  \item przyrostowe liczenie funkcji przystosowania po mutacji (zmiana tylko dla kolumn z odwróconego wycinka),
+  \item ograniczenie długości wycinka w inwersji, tak aby mutacja wprowadzała mniejsze zmiany w dobrych rozwiązaniach.
+\end{itemize}
+
+% ======================================================================
+\begin{thebibliography}{9}
+\bibitem{sarkar}
+U.~Sarkar, S.~Nag,
+\emph{An Adaptive Genetic Algorithm for Solving N-Queens Problem},
+arXiv:1802.02006 [cs.NE], 2017.
+\url{https://arxiv.org/abs/1802.02006}\end{thebibliography}
+
+\end{document}
