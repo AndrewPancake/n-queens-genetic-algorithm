@@ -31,8 +31,10 @@ def order_crossover(parent1: list, parent2: list) -> tuple:
     return child1, child2
 
 
-def swap_mutation(individual: list, mutation_rate: float) -> list:
+def inversion_mutation(individual: list, mutation_rate: float) -> list:
+    # Z prawdopodobienstwem mutation_rate losujemy dwa punkty ciecia,
+    # odcinamy wycinek [start, end] i wstawiamy go w odwroconej kolejnosci.
     if random.random() < mutation_rate:
-        idx1, idx2 = random.sample(range(len(individual)), 2)
-        individual[idx1], individual[idx2] = individual[idx2], individual[idx1]
+        start, end = sorted(random.sample(range(len(individual)), 2))
+        individual[start:end + 1] = individual[start:end + 1][::-1]
     return individual

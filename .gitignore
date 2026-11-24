@@ -1,3 +1,11 @@
 .venv/
 venv/
 src/__pycache__
+
+# LaTeX - pliki pomocnicze kompilacji
+*.aux
+*.log
+*.toc
+*.out
+*.gz
+*.pdf

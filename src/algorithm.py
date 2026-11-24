@@ -1,6 +1,6 @@
 import random
 from src.population import generate_population, calculate_fitness
-from src.operators import order_crossover, swap_mutation
+from src.operators import order_crossover, inversion_mutation
 
 
 def tournament_selection(population: list, fitnesses: list, k: int = 3) -> list:
@@ -40,8 +40,8 @@ def run_genetic_algorithm(n_queens: int, pop_size: int, max_generations: int, cx
             else:
                 child1, child2 = parent1[:], parent2[:]
 
-            child1 = swap_mutation(child1, mut_rate)
-            child2 = swap_mutation(child2, mut_rate)
+            child1 = inversion_mutation(child1, mut_rate)
+            child2 = inversion_mutation(child2, mut_rate)
 
             new_population.extend([child1, child2])
 
