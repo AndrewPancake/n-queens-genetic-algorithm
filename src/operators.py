@@ -12,12 +12,17 @@ def order_crossover(parent1: list, parent2: list) -> tuple:
     child2[start:end] = parent2[start:end]
 
     def fill_child(child, parent):
+        used = set(child[start:end])
+        missing = size - len(used)
         p_idx = end
         c_idx = end
-        while -1 in child:
-            if parent[p_idx % size] not in child:
-                child[c_idx % size] = parent[p_idx % size]
+        while missing:
+            gene = parent[p_idx % size]
+            if gene not in used:
+                child[c_idx % size] = gene
+                used.add(gene)
                 c_idx += 1
+                missing -= 1
             p_idx += 1
 
     fill_child(child1, parent2)

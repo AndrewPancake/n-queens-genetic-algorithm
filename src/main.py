@@ -1,10 +1,13 @@
-from src.stats import run_experiments
+from src.stats import run_experiments, run_small_benchmark
 
 
 def main():
     runs = 30
     max_gen = 1000
     cx_rate = 0.8
+
+    print("ETAP 0: Benchmark poprawnosci dla malych N (100 uruchomien)")
+    run_small_benchmark([8, 10, 12], [10, 50, 200], [0.1, 0.5], cx_rate, max_gen, 100)
 
     print("ETAP 1: Badanie skali problemu")
     for n in [100, 250, 500]:
