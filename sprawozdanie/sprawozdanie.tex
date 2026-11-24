@@ -1,9 +1,14 @@
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec} % LuaLaTeX / XeLaTeX: fonty Unicode (Latin Modern)
+\fi
 \usepackage[polish]{babel}
-\usepackage{lmodern}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath}
 \usepackage{graphicx}
@@ -111,9 +116,9 @@ Zastosowano selekcję turniejową o rozmiarze turnieju $k = 3$: z populacji loso
 
 \paragraph{Mutacja -- inwersja (odwrócenie wycinka).} Mutacja zmienia chromosom w trzech krokach:
 \begin{enumerate}
-  \item \textbf{losowanie} -- losowane jest, czy mutacja zajdzie (z prawdopodobieństwem $p_m$), a następnie dwa różne punkty cięcia $a < b$;
-  \item \textbf{odcięcie} -- z chromosomu wycinany jest fragment od pozycji $a$ do $b$ (włącznie);
-  \item \textbf{odwrócenie} -- wycięty fragment wraca na to samo miejsce w odwróconej kolejności.
+  \item \textbf{Losowanie} -- losowane jest, czy mutacja zajdzie (z prawdopodobieństwem $p_m$), a następnie dwa różne punkty cięcia $a < b$;
+  \item \textbf{Odcięcie} -- z chromosomu wycinany jest fragment od pozycji $a$ do $b$ (włącznie);
+  \item \textbf{Odwrócenie} -- wycięty fragment wraca na to samo miejsce w odwróconej kolejności.
 \end{enumerate}
 Przykład dla $N = 8$ i punktów cięcia $a = 2$, $b = 5$: chromosom $[3, 6, \underline{2, 7, 1, 4}, 0, 5]$ przechodzi w $[3, 6, \underline{4, 1, 7, 2}, 0, 5]$. Wycinek ma co najmniej dwa geny, więc mutacja zawsze zmienia chromosom, a ponieważ geny jedynie zmieniają kolejność, wynik pozostaje poprawną permutacją. Długość wycinka jest losowa: od dwóch genów (co odpowiada zamianie dwóch sąsiednich genów) do całego chromosomu. Prawdopodobieństwo $p_m$ dotyczy całego osobnika (co najwyżej jedna inwersja na osobnika w pokoleniu), a nie pojedynczego genu.
 
@@ -278,19 +283,19 @@ W pierwotnej wersji programu funkcja przystosowania porównywała wszystkie pary
 
 \begin{table}[H]
 \centering
-\begin{tabular}{cccc}
+\begin{tabular}{cc}
 \toprule
-$N$ & Czas 1 pokolenia & Czas 1 uruchomienia (1000 pok.) & Czas 30 uruchomień \\
+$N$ & Czas 1 pokolenia \\
 \midrule
-100 & $\approx$ 0,27 s & $\approx$ 4,4 min & $\approx$ 2,2 h \\
-250 & $\approx$ 1,7 s & $\approx$ 29 min & $\approx$ 14 h \\
-500 & $\approx$ 6,1 s & $\approx$ 1 h 42 min & $\approx$ 51 h \\
+100 & $\approx$ 0,27 s \\
+250 & $\approx$ 1,7 s \\
+500 & $\approx$ 6,1 s \\
 \bottomrule
 \end{tabular}
-\caption{Szacowany czas obliczeń pierwotnej implementacji (pomiar na komputerze autorów)}
+\caption{Czas jednego pokolenia w pierwotnej implementacji (pomiar na komputerze autorów)}
 \end{table}
 
-Aby wykonać pełny zestaw eksperymentów w rozsądnym czasie, obie funkcje przepisano do postaci przedstawionej w punkcie~3.2: funkcja przystosowania zlicza hetmanów na przekątnych w czasie $O(N)$, a krzyżowanie OX korzysta ze zbioru (\texttt{set}), co daje złożoność $O(N)$. Sprawdzono, że nowe wersje dają identyczne wartości funkcji przystosowania (1500 losowych osobników) i identycznych potomków dla tych samych ziaren losowania (1200 krzyżowań), więc działanie algorytmu się nie zmieniło. Wszystkie wyniki z rozdziału~\ref{sec:wyniki} uzyskano nową wersją. Uruchomienia wykonywano sekwencyjnie, na jednym rdzeniu procesora. Etapy 1 i 2 trwały łącznie około 1~h 10~min, a etap 0 około 7~minut.
+Aby wykonać pełny zestaw eksperymentów w rozsądnym czasie, obie funkcje przepisano do postaci przedstawionej w punkcie~3.2: funkcja przystosowania zlicza hetmanów na przekątnych w czasie $O(N)$, a krzyżowanie OX korzysta ze zbioru (\texttt{set}), co daje złożoność $O(N)$. Sprawdzono, że nowe wersje dają identyczne wartości funkcji przystosowania (1500 losowych osobników) i identycznych potomków dla tych samych ziaren losowania (1200 krzyżowań), więc działanie algorytmu się nie zmieniło. Wszystkie wyniki z rozdziału~\ref{sec:wyniki} uzyskano nową wersją. Uruchomienia wykonywano sekwencyjnie, na jednym rdzeniu procesora.
 
 % ======================================================================
 \section{Wyniki symulacji}\label{sec:wyniki}
@@ -306,9 +311,9 @@ Dla każdej konfiguracji zapisano liczbę konfliktów najlepszego osobnika na ko
 \toprule
 $N$ & Min & Max & Średnia & Odch. std. & Sukcesy ($F=0$) & Losowa perm. & Czas 1 uruch.* \\
 \midrule
-100 & 20 & 27 & 23,83 & 1,77 & 0/30 & 66,36 & 16,1 s \\
-250 & 78 & 93 & 86,33 & 4,25 & 0/30 & 166,93 & 28,4 s \\
-500 & 195 & 225 & 213,27 & 8,26 & 0/30 & 333,72 & 62,9 s \\
+100 & 20 & 27 & 23,83 & 1,77 & 0/30 & 65,99 & 16,1 s \\
+250 & 78 & 93 & 86,33 & 4,25 & 0/30 & 166,23 & 28,4 s \\
+500 & 195 & 225 & 213,27 & 8,26 & 0/30 & 333,74 & 62,9 s \\
 \bottomrule
 \end{tabular}
 \caption{Wyniki etapu 1 (populacja 200, $p_m = 0{,}5$, $p_c = 0{,}8$, 1000 pokoleń, 30 uruchomień). *wersja zoptymalizowana}
@@ -332,7 +337,7 @@ $N$ & Min & Max & Średnia & Odch. std. & Sukcesy ($F=0$) & Losowa perm. & Czas 
 \caption{Przebieg najlepszego uruchomienia dla $N = 500$ (populacja 200, $p_m = 0{,}5$)}
 \end{figure}
 
-Dla żadnego rozmiaru problemu algorytm z parametrami z etapu 1 nie znalazł rozwiązania optymalnego w 1000 pokoleniach. W porównaniu z losowym ustawieniem liczba konfliktów spadła jednak wyraźnie: dla $N = 100$ średnio z 66,36 do 23,83 (o ok. 64\%), dla $N = 250$ z 166,93 do 86,33 (o ok. 48\%), dla $N = 500$ z 333,72 do 213,27 (o ok. 36\%). Wraz ze wzrostem $N$ jakość rozwiązań szybko się pogarsza, a krzywe dla $N = 250$ i 500 nadal opadają po 1000 pokoleniach, co oznacza, że limit pokoleń jest dla nich zbyt mały. Średnia przystosowania populacji pozostaje wyraźnie powyżej wartości najlepszego osobnika, co wskazuje na silne zaburzanie populacji przez wysokie prawdopodobieństwo mutacji.
+Dla żadnego rozmiaru problemu algorytm z parametrami z etapu 1 nie znalazł rozwiązania optymalnego w 1000 pokoleniach. W porównaniu z losowym ustawieniem liczba konfliktów spadła jednak wyraźnie: dla $N = 100$ średnio z 65,99 do 23,83 (o ok. 64\%), dla $N = 250$ z 166,23 do 86,33 (o ok. 48\%), dla $N = 500$ z 333,74 do 213,27 (o ok. 36\%). Wraz ze wzrostem $N$ jakość rozwiązań szybko się pogarsza, a krzywe dla $N = 250$ i 500 nadal opadają po 1000 pokoleniach, co oznacza, że limit pokoleń jest dla nich zbyt mały. Średnia przystosowania populacji pozostaje wyraźnie powyżej wartości najlepszego osobnika, co wskazuje na silne zaburzanie populacji przez wysokie prawdopodobieństwo mutacji.
 
 \subsection{Etap 2 -- wpływ parametrów (\texorpdfstring{$N = 100$}{N = 100})}
 
@@ -409,13 +414,13 @@ $N$ & iteracje (3 udane uruch.) & sukcesy & mediana (max) & sukcesy & mediana (m
 
 Oba algorytmy znajdują rozwiązania optymalne dla wszystkich $N$ z zakresu 10--25, a liczba pokoleń (iteracji) rośnie z $N$ i ma duży rozrzut (w artykule np. dla $N = 18$ od 271 do 5730 iteracji). Nasz algorytm z populacją 50 dla $N \leq 16$ znajduje rozwiązanie w większości uruchomień (26--30 na 30), z medianą od 22 ($N = 10$) do 137 ($N = 16$) pokoleń. Dla $N \geq 18$ skuteczność w limicie 1000 pokoleń wyraźnie spada: 22/30 dla $N = 18$ oraz 10/30 i 11/30 dla $N = 20$ i 25. Liczb nie można jednak porównać wprost:
 \begin{enumerate}
-  \item iteracja w artykule nie odpowiada naszemu pokoleniu -- w artykule w każdej iteracji powstaje kilku potomków zastępujących najgorsze osobniki, a u nas co pokolenie wymieniana jest cała populacja;
-  \item autorzy podają tylko trzy udane uruchomienia i nie podają liczby nieudanych;
-  \item w naszym badaniu obowiązuje limit 1000 pokoleń, więc uruchomienia wymagające więcej pokoleń liczone są jako nieudane, podczas gdy w artykule występują uruchomienia przekraczające 1000 iteracji.
+  \item Iteracja w artykule nie odpowiada naszemu pokoleniu -- w artykule w każdej iteracji powstaje kilku potomków zastępujących najgorsze osobniki, a u nas co pokolenie wymieniana jest cała populacja;
+  \item Autorzy podają tylko trzy udane uruchomienia i nie podają liczby nieudanych;
+  \item W naszym badaniu obowiązuje limit 1000 pokoleń, więc uruchomienia wymagające więcej pokoleń liczone są jako nieudane, podczas gdy w artykule występują uruchomienia przekraczające 1000 iteracji.
 \end{enumerate}
 Porównanie ma więc charakter jakościowy: w udanych uruchomieniach liczba pokoleń jest tego samego rzędu (dziesiątki do setek) co liczba iteracji w artykule. Ponieważ autorzy nie podają liczby nieudanych uruchomień, nie da się stwierdzić, czy spadek skuteczności dla $N \geq 18$ występuje także w ich algorytmie; w ich wynikach pojawiają się jednak uruchomienia wymagające kilku tysięcy iteracji, które w naszym badaniu zostałyby przerwane limitem 1000 pokoleń. Warto zauważyć wpływ liczebności populacji: dla $N \geq 16$ populacja 200 przy $p_m = 0{,}5$ potrzebuje więcej pokoleń niż populacja 50, a dla $N \geq 18$ rzadziej znajduje rozwiązanie (dla $N = 25$: 5/30 wobec 11/30 sukcesów), mimo czterokrotnie większego kosztu jednego pokolenia. Jest to zgodne z wynikami etapu 2, gdzie ta sama kombinacja parametrów (populacja 200, $p_m = 0{,}5$) dała najgorsze wyniki dla $N = 100$.
 
-Dla dużych $N$ (100--500) nie znaleziono opublikowanych wyników, z którymi można by porównać etapy 1 i 2, dlatego są one wynikami własnymi.
+W dodatkach artykułu autorzy podają także po jednym rozwiązaniu optymalnym dla $N = 50$ i $N = 100$, ale bez liczby iteracji i liczby uruchomień, więc nie da się porównać skuteczności. Nasz algorytm z mutacją inwersyjną nie znalazł rozwiązania optymalnego dla $N = 100$ w żadnym z 30 uruchomień (z mutacją zamiany w 14 z 30, rozdz.~\ref{sec:mutacje}). Dla $N = 250$ i 500 nie znaleziono opublikowanych wyników, dlatego są one wynikami własnymi.
 
 \subsection{Porównanie mutacji inwersyjnej z mutacją zamiany}\label{sec:mutacje}
 
@@ -477,17 +482,15 @@ Prawdopodobną przyczyną jest siła zmiany wprowadzanej przez operator. Zamiana
 
 \begin{itemize}
   \item \textbf{Skuteczność:} algorytm genetyczny z kodowaniem permutacyjnym poprawnie minimalizuje liczbę konfliktów. Dla $N \leq 16$ znajduje rozwiązania optymalne w większości uruchomień, natomiast dla $N = 100$, 250 i 500 w 1000 pokoleniach nie osiąga optimum (dla $N = 100$ najlepsza konfiguracja daje średnio 12,63 konfliktu).
-  \item \textbf{Porównanie z literaturą:} dla $N = 10$--25 algorytm, podobnie jak algorytm Sarkar i Nag \cite{sarkar}, znajduje rozwiązania optymalne, choć od $N = 18$ skuteczność w limicie 1000 pokoleń wyraźnie spada (przy populacji 50: 22/30 dla $N = 18$, 10/30 i 11/30 dla $N = 20$ i 25); ze względu na różnice w budowie algorytmów porównanie ma charakter jakościowy.
+  \item \textbf{Porównanie z literaturą:} dla $N = 10$--25 algorytm, podobnie jak algorytm Sarkar i Nag \cite{sarkar}, znajduje rozwiązania optymalne, choć od $N = 18$ skuteczność w limicie 1000 pokoleń wyraźnie spada (przy populacji 50: 22/30 dla $N = 18$, 10/30 i 11/30 dla $N = 20$ i 25). Ze względu na różnice w budowie algorytmów porównanie ma charakter jakościowy.
   \item \textbf{Rodzaj mutacji:} mutacja inwersyjna dała wyraźnie gorsze wyniki niż wcześniej stosowana mutacja zamiany (dla $N = 100$ najlepiej średnio 12,63 konfliktu i brak sukcesów wobec 0,70 konfliktu i 14/30 sukcesów ze swapem, rozdz.~\ref{sec:mutacje}). Odwracanie długich losowych wycinków jest zbyt dużą zmianą dla rozwiązań bliskich optimum.
   \item \textbf{Kodowanie:} reprezentacja permutacyjna wraz z operatorami OX i inwersji eliminuje konflikty w wierszach i kolumnach, dzięki czemu algorytm przeszukuje znacznie mniejszą przestrzeń ($N!$ zamiast $N^N$) i nie wymaga naprawy rozwiązań.
   \item \textbf{Skala problemu:} liczba pozostałych konfliktów rośnie szybciej niż liniowo wraz z $N$, a dla dużych $N$ algorytm potrzebuje znacznie więcej pokoleń. Limit 1000 pokoleń jest dla $N \geq 250$ wyraźnie za mały.
   \item \textbf{Prawdopodobieństwo mutacji:} przy populacji 200 zmniejszenie $p_m$ z 0,5 do 0,1 obniżyło średnią liczbę konfliktów z 22,83 do 12,63. Zbyt duża mutacja przy dużej populacji i słabej presji selekcyjnej (turniej $k = 3$) utrzymuje populację daleko od najlepszego osobnika i utrudnia zbieżność.
   \item \textbf{Liczebność populacji:} wpływ populacji zależy od $p_m$. Przy $p_m = 0{,}1$ większa populacja (200) dała lepsze wyniki niż mała (50), natomiast przy $p_m = 0{,}5$ lepiej wypadła populacja 50. Mała populacja jest też około 4 razy szybsza w obliczeniach.
   \item \textbf{Zakres badania parametrów:} badano wpływ liczebności populacji i prawdopodobieństwa mutacji. Prawdopodobieństwo krzyżowania ($p_c = 0{,}8$), rozmiar turnieju ($k = 3$) i limit pokoleń (1000) były stałe, więc ich wpływu na wyniki nie oceniano.
-  \item \textbf{Wydajność implementacji:} funkcja przystosowania $O(N^2)$ i krzyżowanie OX oparte na przeszukiwaniu listy sprawiają, że pełne eksperymenty dla $N = 500$ trwałyby kilkadziesiąt godzin. Liczenie konfliktów po przekątnych w czasie $O(N)$ oraz użycie zbiorów skraca obliczenia o rzędy wielkości bez zmiany działania algorytmu.
+  \item \textbf{Wydajność implementacji:} funkcja przystosowania $O(N^2)$ i krzyżowanie OX oparte na przeszukiwaniu listy sprawiały, że w pierwotnej wersji jedno pokolenie dla $N = 500$ trwało około 6,1~s. Liczenie konfliktów po przekątnych w czasie $O(N)$ oraz użycie zbiorów znacznie skraca obliczenia bez zmiany działania algorytmu.
 \end{itemize}
-
-\newpage
 
 Możliwe usprawnienia:
 \begin{itemize}
@@ -504,7 +507,7 @@ Możliwe usprawnienia:
 \bibitem{sarkar}
 U.~Sarkar, S.~Nag,
 \emph{An Adaptive Genetic Algorithm for Solving N-Queens Problem},
-arXiv:1802.02006 [cs.NE], 2017.
+arXiv:1802.02006, 2018.
 \url{https://arxiv.org/abs/1802.02006}\end{thebibliography}
 
 \end{document}
